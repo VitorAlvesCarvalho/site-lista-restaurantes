@@ -1,0 +1,532 @@
+import { db } from './firebase-config.js';
+import {
+  collection,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  query,
+  orderBy,
+  serverTimestamp,
+  Timestamp
+} from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
+
+// ==========================================================================
+// Application State
+// ==========================================================================
+let allRestaurants = [];
+let currentFilter = 'all'; // 'all' | 'pending' | 'visited'
+let searchQuery = '';
+const COLLECTION_NAME = 'restaurantes';
+
+// Preset category list to preserve ordering
+const CATEGORIES_ORDER = [
+  "🍔 Hamburgueria",
+  "🍕 Pizzaria",
+  "🥩 Rodízio",
+  "🍣 Japonês",
+  "☕ Cafeteria",
+  "🍰 Confeitaria",
+  "🍟 Lanchonete",
+  "🍺 Bar",
+  "🍝 Restaurante",
+  "🥪 Padaria",
+  "🍨 Sorveteria",
+  "🥙 Árabe",
+  "🌮 Mexicano",
+  "🥗 Saudável",
+  "🍗 Churrascaria",
+  "🍜 Outros"
+];
+
+// ==========================================================================
+// DOM Elements Selection
+// ==========================================================================
+const containerGrouped = document.getElementById('restaurants-grouped-container');
+const statTotal = document.getElementById('stat-total-count');
+const statVisited = document.getElementById('stat-visited-count');
+const statPending = document.getElementById('stat-pending-count');
+
+const searchInput = document.getElementById('search-input');
+const filterBtns = document.querySelectorAll('.filter-btn');
+
+const modal = document.getElementById('restaurant-modal');
+const modalTitle = document.getElementById('modal-title');
+const form = document.getElementById('restaurant-form');
+const btnOpenAddModal = document.getElementById('btn-open-add-modal');
+const btnCloseModal = document.getElementById('btn-close-modal');
+const btnCancelModal = document.getElementById('btn-cancel-modal');
+
+const inputId = document.getElementById('restaurant-id');
+const inputNome = document.getElementById('input-nome');
+const selectCategoria = document.getElementById('select-categoria');
+const inputInstaLugar = document.getElementById('input-instagram-lugar');
+const inputInstaPrato = document.getElementById('input-instagram-prato');
+const inputVisitado = document.getElementById('input-visitado');
+const btnSaveText = document.getElementById('btn-save-text');
+
+// ==========================================================================
+// Initialization & Firestore Realtime Sync
+// ==========================================================================
+function initApp() {
+  setupEventListeners();
+  subscribeFirestore();
+}
+
+function subscribeFirestore() {
+  try {
+    const q = query(collection(db, COLLECTION_NAME), orderBy('createdAt', 'desc'));
+    
+    onSnapshot(q, (snapshot) => {
+      allRestaurants = snapshot.docs.map(docSnap => ({
+        id: docSnap.id,
+        ...docSnap.data()
+      }));
+      render();
+    }, (error) => {
+      console.error("Erro ao conectar com Firebase Firestore:", error);
+      if (error && error.code === 'permission-denied') {
+        showToast("Firebase: Leitura negada! Atualize as Regras do Firestore no Firebase Console.", "error");
+        renderEmptyState("Permissão negada no Firebase Console. Ajuste as Regras do Firestore para continuar.");
+        return;
+      }
+
+      // Fallback query if index or timestamp sorting is delayed
+      const fallbackQuery = collection(db, COLLECTION_NAME);
+      onSnapshot(fallbackQuery, (snapshot) => {
+        allRestaurants = snapshot.docs.map(docSnap => ({
+          id: docSnap.id,
+          ...docSnap.data()
+        }));
+        render();
+      }, (err) => {
+        handleFirestoreError(err, "Erro ao carregar dados do banco de dados.");
+        renderEmptyState("Falha na conexão com o banco de dados.");
+      });
+    });
+  } catch (error) {
+    console.error("Erro inicial ao configurar Firestore:", error);
+    handleFirestoreError(error, "Erro de configuração no Firebase.");
+  }
+}
+
+// ==========================================================================
+// Event Listeners
+// ==========================================================================
+function setupEventListeners() {
+  // Modal open / close
+  btnOpenAddModal.addEventListener('click', () => openModal());
+  btnCloseModal.addEventListener('click', () => closeModal());
+  btnCancelModal.addEventListener('click', () => closeModal());
+
+  // Close modal when clicking outside
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeModal();
+  });
+
+  // ESC key to close modal
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal.classList.contains('active')) {
+      closeModal();
+    }
+  });
+
+  // Form Submission (Add or Update)
+  form.addEventListener('submit', handleFormSubmit);
+
+  // Search Filter
+  searchInput.addEventListener('input', (e) => {
+    searchQuery = e.target.value.toLowerCase().trim();
+    render();
+  });
+
+  // Status Filter Tabs
+  filterBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      filterBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentFilter = btn.dataset.filter;
+      render();
+    });
+  });
+}
+
+// ==========================================================================
+// Form Submission & CRUD Handlers
+// ==========================================================================
+async function handleFormSubmit(e) {
+  e.preventDefault();
+
+  const id = inputId.value;
+  const nome = inputNome.value.trim();
+  const categoria = selectCategoria.value;
+  const instagramLugar = inputInstaLugar.value.trim();
+  const instagramPrato = inputInstaPrato.value.trim();
+  const visitado = inputVisitado.checked;
+
+  if (!nome || !categoria) {
+    showToast("Por favor, preencha o nome e a categoria.", "error");
+    return;
+  }
+
+  setSaveLoading(true);
+
+  const payload = {
+    nome,
+    categoria,
+    instagramLugar,
+    instagramPrato,
+    visitado,
+  };
+
+  try {
+    if (id) {
+      // Update existing record
+      const docRef = doc(db, COLLECTION_NAME, id);
+      await updateDoc(docRef, payload);
+      showToast(`Restaurante "${nome}" atualizado!`, "success");
+    } else {
+      // Create new record with Timestamp
+      payload.createdAt = Timestamp.now();
+      await addDoc(collection(db, COLLECTION_NAME), payload);
+      showToast(`"${nome}" adicionado com sucesso!`, "success");
+    }
+
+    closeModal();
+  } catch (error) {
+    console.error("Erro ao salvar restaurante:", error);
+    handleFirestoreError(error, "Erro ao salvar restaurante.");
+  } finally {
+    setSaveLoading(false);
+  }
+}
+
+async function toggleVisitedStatus(id, currentStatus, nome) {
+  try {
+    const docRef = doc(db, COLLECTION_NAME, id);
+    const newStatus = !currentStatus;
+    await updateDoc(docRef, { visitado: newStatus });
+    
+    const msg = newStatus 
+      ? `Maravilha! Você visitou "${nome}".` 
+      : `"${nome}" marcado como pendente.`;
+    showToast(msg, "success");
+  } catch (error) {
+    console.error("Erro ao atualizar status:", error);
+    handleFirestoreError(error, "Erro ao alterar status.");
+  }
+}
+
+async function deleteRestaurant(id, nome) {
+  if (!confirm(`Tem certeza que deseja remover "${nome}" da sua lista?`)) return;
+
+  try {
+    const docRef = doc(db, COLLECTION_NAME, id);
+    await deleteDoc(docRef);
+    showToast(`"${nome}" foi removido.`, "success");
+  } catch (error) {
+    console.error("Erro ao deletar restaurante:", error);
+    handleFirestoreError(error, "Erro ao remover restaurante.");
+  }
+}
+
+function handleFirestoreError(error, defaultMsg) {
+  if (error && (error.code === 'permission-denied' || (error.message && error.message.includes('permission')))) {
+    showToast("Firebase: Permissão negada! Verifique as regras do Firestore no Firebase Console (allow read, write: if true;)", "error");
+  } else {
+    showToast(error?.message || defaultMsg, "error");
+  }
+}
+
+// ==========================================================================
+// Modal Helpers
+// ==========================================================================
+function openModal(restaurant = null) {
+  form.reset();
+  if (restaurant) {
+    modalTitle.innerHTML = `<i class="fa-solid fa-pen-to-square" style="color: var(--primary);"></i> Editar Restaurante`;
+    inputId.value = restaurant.id;
+    inputNome.value = restaurant.nome || '';
+    selectCategoria.value = restaurant.categoria || '';
+    inputInstaLugar.value = restaurant.instagramLugar || '';
+    inputInstaPrato.value = restaurant.instagramPrato || '';
+    inputVisitado.checked = !!restaurant.visitado;
+    btnSaveText.textContent = "Atualizar";
+  } else {
+    modalTitle.innerHTML = `<i class="fa-solid fa-store" style="color: var(--primary);"></i> Novo Restaurante`;
+    inputId.value = '';
+    btnSaveText.textContent = "Salvar";
+  }
+  modal.classList.add('active');
+  inputNome.focus();
+}
+
+function closeModal() {
+  modal.classList.remove('active');
+  form.reset();
+  inputId.value = '';
+}
+
+function setSaveLoading(isLoading) {
+  const btn = document.getElementById('btn-save-restaurant');
+  if (isLoading) {
+    btn.disabled = true;
+    btnSaveText.innerHTML = `<div class="spinner"></div> Salvando...`;
+  } else {
+    btn.disabled = false;
+    btnSaveText.textContent = inputId.value ? "Atualizar" : "Salvar";
+  }
+}
+
+// ==========================================================================
+// Instagram URL Formatter Helper
+// ==========================================================================
+function formatInstagramLink(input, defaultLabel) {
+  if (!input) return null;
+  
+  let cleanInput = input.trim();
+  let url = '';
+  let displayText = '';
+
+  if (cleanInput.startsWith('http://') || cleanInput.startsWith('https://')) {
+    url = cleanInput;
+    // Extract handle or short description if possible
+    const match = cleanInput.match(/instagram\.com\/([^/?#]+)/i);
+    displayText = match ? `@${match[1]}` : defaultLabel;
+  } else {
+    const handle = cleanInput.replace(/^@/, '');
+    url = `https://instagram.com/${handle}`;
+    displayText = `@${handle}`;
+  }
+
+  return { url, displayText };
+}
+
+// ==========================================================================
+// Rendering Engine
+// ==========================================================================
+function render() {
+  // Update stats counters
+  const totalCount = allRestaurants.length;
+  const visitedCount = allRestaurants.filter(r => r.visitado).length;
+  const pendingCount = totalCount - visitedCount;
+
+  statTotal.textContent = totalCount;
+  statVisited.textContent = visitedCount;
+  statPending.textContent = pendingCount;
+
+  // Filter restaurants based on Search Query & Filter Tabs
+  const filtered = allRestaurants.filter(r => {
+    // Search match
+    const matchesSearch = 
+      (r.nome && r.nome.toLowerCase().includes(searchQuery)) ||
+      (r.categoria && r.categoria.toLowerCase().includes(searchQuery));
+
+    // Filter match
+    let matchesFilter = true;
+    if (currentFilter === 'visited') matchesFilter = r.visitado === true;
+    if (currentFilter === 'pending') matchesFilter = !r.visitado;
+
+    return matchesSearch && matchesFilter;
+  });
+
+  if (filtered.length === 0) {
+    renderEmptyState();
+    return;
+  }
+
+  // Group filtered restaurants by category
+  const groupedMap = new Map();
+
+  filtered.forEach(item => {
+    const cat = item.categoria || '🍜 Outros';
+    if (!groupedMap.has(cat)) {
+      groupedMap.set(cat, []);
+    }
+    groupedMap.get(cat).push(item);
+  });
+
+  // Sort categories according to CATEGORIES_ORDER or alphabetical fallback
+  const sortedCategories = Array.from(groupedMap.keys()).sort((a, b) => {
+    const indexA = CATEGORIES_ORDER.indexOf(a);
+    const indexB = CATEGORIES_ORDER.indexOf(b);
+    if (indexA !== -1 && indexB !== -1) return indexA - indexB;
+    if (indexA !== -1) return -1;
+    if (indexB !== -1) return 1;
+    return a.localeCompare(b);
+  });
+
+  // Render Category Sections & Cards Grid
+  let html = '';
+
+  sortedCategories.forEach(category => {
+    const restaurants = groupedMap.get(category);
+
+    html += `
+      <section class="category-section">
+        <div class="category-header">
+          <h2>${category}</h2>
+          <span class="category-badge-count">${restaurants.length}</span>
+        </div>
+        <div class="cards-grid">
+          ${restaurants.map(r => renderCardHTML(r)).join('')}
+        </div>
+      </section>
+    `;
+  });
+
+  containerGrouped.innerHTML = html;
+  attachCardEvents();
+}
+
+function renderCardHTML(r) {
+  const isVisited = !!r.visitado;
+  const lugarLink = formatInstagramLink(r.instagramLugar, 'Instagram do Lugar');
+  const pratoLink = formatInstagramLink(r.instagramPrato, 'Prato Recomendado');
+
+  return `
+    <div class="restaurant-card" data-id="${r.id}">
+      <div class="card-top">
+        <h3 class="card-title">${escapeHTML(r.nome)}</h3>
+        <span class="status-badge ${isVisited ? 'visited' : 'pending'}" 
+              data-action="toggle-status" 
+              title="Clique para alterar o status">
+          <i class="fa-solid ${isVisited ? 'fa-check-circle' : 'fa-circle-dot'}"></i>
+          ${isVisited ? 'Visitado' : 'Quero Ir'}
+        </span>
+      </div>
+
+      <div class="card-details">
+        <div class="insta-link-group">
+          ${lugarLink ? `
+            <a href="${lugarLink.url}" target="_blank" rel="noopener noreferrer" class="insta-btn">
+              <i class="fa-brands fa-instagram insta-icon"></i>
+              <span><strong>Lugar:</strong> ${escapeHTML(lugarLink.displayText)}</span>
+            </a>
+          ` : ''}
+
+          ${pratoLink ? `
+            <a href="${pratoLink.url}" target="_blank" rel="noopener noreferrer" class="insta-btn">
+              <i class="fa-solid fa-utensils insta-icon" style="background: none; -webkit-text-fill-color: var(--secondary);"></i>
+              <span><strong>Prato:</strong> ${escapeHTML(pratoLink.displayText)}</span>
+            </a>
+          ` : ''}
+          
+          ${!lugarLink && !pratoLink ? `
+            <p style="font-size: 0.85rem; color: var(--text-dim); font-style: italic;">Nenhum Instagram adicionado.</p>
+          ` : ''}
+        </div>
+      </div>
+
+      <div class="card-actions">
+        <button class="action-btn edit" data-action="edit" title="Editar informações">
+          <i class="fa-solid fa-pen"></i>
+        </button>
+        <button class="action-btn delete" data-action="delete" title="Excluir restaurante">
+          <i class="fa-solid fa-trash-can"></i>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function attachCardEvents() {
+  const cards = containerGrouped.querySelectorAll('.restaurant-card');
+
+  cards.forEach(card => {
+    const id = card.dataset.id;
+    const restaurant = allRestaurants.find(r => r.id === id);
+    if (!restaurant) return;
+
+    // Toggle Status Badge Click
+    const statusBtn = card.querySelector('[data-action="toggle-status"]');
+    if (statusBtn) {
+      statusBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleVisitedStatus(id, restaurant.visitado, restaurant.nome);
+      });
+    }
+
+    // Edit Button Click
+    const editBtn = card.querySelector('[data-action="edit"]');
+    if (editBtn) {
+      editBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openModal(restaurant);
+      });
+    }
+
+    // Delete Button Click
+    const deleteBtn = card.querySelector('[data-action="delete"]');
+    if (deleteBtn) {
+      deleteBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteRestaurant(id, restaurant.nome);
+      });
+    }
+  });
+}
+
+function renderEmptyState(customMsg = null) {
+  let title = "Nenhum restaurante encontrado";
+  let message = "Comece adicionando seus lugares favoritos da cidade!";
+
+  if (searchQuery || currentFilter !== 'all') {
+    message = "Nenhum resultado corresponde à sua busca ou filtro atual.";
+  }
+  if (customMsg) {
+    message = customMsg;
+  }
+
+  containerGrouped.innerHTML = `
+    <div class="empty-state">
+      <div class="empty-icon">📍</div>
+      <h3>${title}</h3>
+      <p>${message}</p>
+      ${(!searchQuery && currentFilter === 'all') ? `
+        <button class="btn-primary" onclick="document.getElementById('btn-open-add-modal').click()">
+          <i class="fa-solid fa-plus"></i> Cadastrar Restaurante
+        </button>
+      ` : ''}
+    </div>
+  `;
+}
+
+// ==========================================================================
+// Toast Notification Helper
+// ==========================================================================
+function showToast(message, type = 'success') {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  
+  const icon = type === 'success' ? 'fa-circle-check' : 'fa-triangle-exclamation';
+  toast.innerHTML = `
+    <i class="fa-solid ${icon}"></i>
+    <span>${escapeHTML(message)}</span>
+  `;
+
+  container.appendChild(toast);
+
+  setTimeout(() => {
+    toast.style.animation = 'slideInRight 0.3s ease-in reverse forwards';
+    setTimeout(() => toast.remove(), 300);
+  }, 3500);
+}
+
+// Security HTML Escaper Helper
+function escapeHTML(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+// ==========================================================================
+// Start Application
+// ==========================================================================
+document.addEventListener('DOMContentLoaded', initApp);

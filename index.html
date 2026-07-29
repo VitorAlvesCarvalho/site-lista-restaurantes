@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sabor & Rota - Meus Restaurantes Favoritos</title>
+  <meta name="description" content="Organize e descubra os melhores restaurantes e lugares da sua cidade por categoria e status de visita.">
+  
+  <!-- Google Fonts & FontAwesome icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- Top Navigation Header -->
+  <header class="navbar">
+    <div class="navbar-inner">
+      <a href="#" class="brand">
+        <div class="brand-icon">🍽️</div>
+        <div class="brand-title">Sabor<span>&Rota</span></div>
+      </a>
+      <button id="btn-open-add-modal" class="btn-primary">
+        <i class="fa-solid fa-plus"></i> Adicionar Restaurante
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="app-container">
+
+    <!-- Dashboard Statistics -->
+    <section class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon total"><i class="fa-solid fa-utensils"></i></div>
+        <div class="stat-info">
+          <h3 id="stat-total-count">0</h3>
+          <p>Restaurantes Salvos</p>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon visited"><i class="fa-solid fa-circle-check"></i></div>
+        <div class="stat-info">
+          <h3 id="stat-visited-count">0</h3>
+          <p>Já Visitados</p>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon pending"><i class="fa-solid fa-clock-rotate-left"></i></div>
+        <div class="stat-info">
+          <h3 id="stat-pending-count">0</h3>
+          <p>Quero Conhecer</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Toolbar: Search & Status Filters -->
+    <section class="toolbar">
+      <div class="search-box">
+        <i class="fa-solid fa-magnifying-glass search-icon"></i>
+        <input type="text" id="search-input" placeholder="Buscar por nome ou categoria..." autocomplete="off">
+      </div>
+      
+      <div class="filter-tabs">
+        <button class="filter-btn active" data-filter="all">Todos</button>
+        <button class="filter-btn" data-filter="pending">Quero Ir</button>
+        <button class="filter-btn" data-filter="visited">Visitados</button>
+      </div>
+    </section>
+
+    <!-- Dynamic Category Grouped Container -->
+    <section id="restaurants-grouped-container">
+      <!-- Loading State Skeleton/Spinner -->
+      <div class="empty-state" id="initial-loader">
+        <div class="spinner" style="margin: 0 auto 1rem auto; width: 36px; height: 36px; border-width: 3px;"></div>
+        <p>Carregando restaurantes do Firebase...</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal Component: Add / Edit Restaurant -->
+  <div class="modal-backdrop" id="restaurant-modal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modal-title"><i class="fa-solid fa-store" style="color: var(--primary);"></i> Novo Restaurante</h3>
+        <button class="close-btn" id="btn-close-modal"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      
+      <form id="restaurant-form">
+        <input type="hidden" id="restaurant-id">
+
+        <div class="form-group">
+          <label for="input-nome">Nome do Restaurante *</label>
+          <input type="text" id="input-nome" class="form-control" placeholder="Ex: Madero, Outback, Bar do Zé..." required>
+        </div>
+
+        <div class="form-group">
+          <label for="select-categoria">Categoria *</label>
+          <select id="select-categoria" class="form-control" required>
+            <option value="" disabled selected>Selecione uma categoria...</option>
+            <option value="🍔 Hamburgueria">🍔 Hamburgueria</option>
+            <option value="🍕 Pizzaria">🍕 Pizzaria</option>
+            <option value="🥩 Rodízio">🥩 Rodízio</option>
+            <option value="🍣 Japonês">🍣 Japonês</option>
+            <option value="☕ Cafeteria">☕ Cafeteria</option>
+            <option value="🍰 Confeitaria">🍰 Confeitaria</option>
+            <option value="🍟 Lanchonete">🍟 Lanchonete</option>
+            <option value="🍺 Bar">🍺 Bar</option>
+            <option value="🍝 Restaurante">🍝 Restaurante</option>
+            <option value="🥪 Padaria">🥪 Padaria</option>
+            <option value="🍨 Sorveteria">🍨 Sorveteria</option>
+            <option value="🥙 Árabe">🥙 Árabe</option>
+            <option value="🌮 Mexicano">🌮 Mexicano</option>
+            <option value="🥗 Saudável">🥗 Saudável</option>
+            <option value="🍗 Churrascaria">🍗 Churrascaria</option>
+            <option value="🍜 Outros">🍜 Outros</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="input-instagram-lugar">Instagram do Lugar</label>
+          <input type="text" id="input-instagram-lugar" class="form-control" placeholder="@restaurante ou link completo">
+        </div>
+
+        <div class="form-group">
+          <label for="input-instagram-prato">Instagram do Prato Favorito / Recomendado</label>
+          <input type="text" id="input-instagram-prato" class="form-control" placeholder="@prato ou link da postagem">
+        </div>
+
+        <div class="form-group">
+          <label class="checkbox-group">
+            <input type="checkbox" id="input-visitado">
+            <span>Já visitei este restaurante</span>
+          </label>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-secondary" id="btn-cancel-modal">Cancelar</button>
+          <button type="submit" class="btn-primary" id="btn-save-restaurant">
+            <span id="btn-save-text">Salvar</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- JavaScript Modules -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
