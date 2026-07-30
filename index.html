@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sabor & Rota - Meus Restaurantes Favoritos</title>
+  <title>Sabor &amp; Rota - Meus Restaurantes Favoritos</title>
   <meta name="description" content="Organize e descubra os melhores restaurantes e lugares da sua cidade por categoria e status de visita.">
   
   <!-- Google Fonts & FontAwesome icons -->
@@ -12,121 +12,182 @@
 </head>
 <body>
 
-  <!-- Top Navigation Header -->
-  <header class="navbar">
-    <div class="navbar-inner">
-      <a href="#" class="brand">
-        <div class="brand-icon">🍽️</div>
-        <div class="brand-title">Sabor<span>&Rota</span></div>
-      </a>
-      <button id="btn-open-add-modal" class="btn-primary">
-        <i class="fa-solid fa-plus"></i> Adicionar Restaurante
-      </button>
-    </div>
-  </header>
-
-  <!-- Main Container -->
-  <main class="app-container">
-
-    <!-- Dashboard Statistics -->
-    <section class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-icon total"><i class="fa-solid fa-utensils"></i></div>
-        <div class="stat-info">
-          <h3 id="stat-total-count">0</h3>
-          <p>Restaurantes Salvos</p>
-        </div>
+  <!-- ===================== LOGIN SCREEN ===================== -->
+  <div class="login-screen active" id="login-screen">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="login-brand-icon">🍽️</div>
+        <h1 class="login-brand-title">Sabor<span>&Rota</span></h1>
+        <p class="login-subtitle">Faça login para acessar seus restaurantes favoritos</p>
       </div>
-      <div class="stat-card">
-        <div class="stat-icon visited"><i class="fa-solid fa-circle-check"></i></div>
-        <div class="stat-info">
-          <h3 id="stat-visited-count">0</h3>
-          <p>Já Visitados</p>
-        </div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-icon pending"><i class="fa-solid fa-clock-rotate-left"></i></div>
-        <div class="stat-info">
-          <h3 id="stat-pending-count">0</h3>
-          <p>Quero Conhecer</p>
-        </div>
-      </div>
-    </section>
 
-    <!-- Toolbar: Search & Status Filters -->
-    <section class="toolbar">
-      <div class="search-box">
-        <i class="fa-solid fa-magnifying-glass search-icon"></i>
-        <input type="text" id="search-input" placeholder="Buscar por nome ou categoria..." autocomplete="off">
-      </div>
-      
-      <div class="filter-tabs">
-        <button class="filter-btn active" data-filter="all">Todos</button>
-        <button class="filter-btn" data-filter="pending">Quero Ir</button>
-        <button class="filter-btn" data-filter="visited">Visitados</button>
-      </div>
-    </section>
-
-    <!-- Dynamic Category Grouped Container -->
-    <section id="restaurants-grouped-container">
-      <!-- Loading State Skeleton/Spinner -->
-      <div class="empty-state" id="initial-loader">
-        <div class="spinner" style="margin: 0 auto 1rem auto; width: 36px; height: 36px; border-width: 3px;"></div>
-        <p>Carregando restaurantes do Firebase...</p>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- Modal Component: Add / Edit Restaurant -->
-  <div class="modal-backdrop" id="restaurant-modal">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h3 id="modal-title"><i class="fa-solid fa-store" style="color: var(--primary);"></i> Novo Restaurante</h3>
-        <button class="close-btn" id="btn-close-modal"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      
-      <form id="restaurant-form">
-        <input type="hidden" id="restaurant-id">
-
-        <div class="form-group">
-          <label for="input-nome">Nome do Restaurante *</label>
-          <input type="text" id="input-nome" class="form-control" placeholder="Ex: Madero, Outback, Bar do Zé..." required>
+      <form id="login-form" autocomplete="off">
+        <div class="login-form-group">
+          <label for="login-email"><i class="fa-solid fa-envelope"></i> E-mail</label>
+          <input type="email" id="login-email" class="login-input" placeholder="seu@email.com" required autocomplete="email">
         </div>
 
-        <div class="form-group">
-          <label>Categorias * <span style="font-size: 0.8rem; color: var(--text-dim); font-weight: normal;">(Selecione uma ou mais)</span></label>
-          <div class="category-pills-selector" id="category-pills-container">
-            <!-- As pílulas de categoria serão geradas dinamicamente via JS -->
+        <div class="login-form-group">
+          <label for="login-password"><i class="fa-solid fa-lock"></i> Senha</label>
+          <div class="password-wrapper">
+            <input type="password" id="login-password" class="login-input" placeholder="Digite sua senha" required autocomplete="current-password">
+            <button type="button" class="toggle-password-btn" id="toggle-password" aria-label="Mostrar senha">
+              <i class="fa-solid fa-eye"></i>
+            </button>
           </div>
         </div>
 
-        <div class="form-group">
-          <label for="input-instagram-lugar">Instagram do Lugar</label>
-          <input type="text" id="input-instagram-lugar" class="form-control" placeholder="@restaurante ou link completo">
+        <div id="login-error" class="login-error" style="display: none;">
+          <i class="fa-solid fa-circle-exclamation"></i>
+          <span id="login-error-text">Credenciais inválidas.</span>
         </div>
 
-        <div class="form-group">
-          <label for="input-instagram-prato">Instagram do Prato Favorito / Recomendado</label>
-          <input type="text" id="input-instagram-prato" class="form-control" placeholder="@prato ou link da postagem">
-        </div>
-
-        <div class="form-group">
-          <label class="checkbox-group">
-            <input type="checkbox" id="input-visitado">
-            <span>Já visitei este restaurante</span>
-          </label>
-        </div>
-
-        <div class="modal-actions">
-          <button type="button" class="btn-secondary" id="btn-cancel-modal">Cancelar</button>
-          <button type="submit" class="btn-primary" id="btn-save-restaurant">
-            <span id="btn-save-text">Salvar</span>
-          </button>
-        </div>
+        <button type="submit" class="login-btn" id="login-submit-btn">
+          <span id="login-btn-text">Entrar</span>
+          <div class="spinner login-spinner" id="login-spinner" style="display: none;"></div>
+        </button>
       </form>
+
+      <div class="login-footer">
+        <i class="fa-solid fa-shield-halved"></i> Acesso restrito
+      </div>
     </div>
   </div>
+
+  <!-- ===================== MAIN APP (hidden until login) ===================== -->
+  <div class="app-wrapper" id="app-wrapper" style="display: none;">
+
+    <!-- Top Navigation Header -->
+    <header class="navbar">
+      <div class="navbar-inner">
+        <a href="#" class="brand">
+          <div class="brand-icon">🍽️</div>
+          <div class="brand-title">Sabor<span>&Rota</span></div>
+        </a>
+
+        <div class="navbar-right">
+          <button id="btn-open-add-modal" class="btn-primary">
+            <i class="fa-solid fa-plus"></i> Adicionar Restaurante
+          </button>
+
+          <div class="user-profile" id="user-profile">
+            <div class="user-role-badge" id="user-role-badge">
+              <i class="fa-solid fa-crown"></i>
+              <span id="user-role-text">Admin</span>
+            </div>
+            <button class="logout-btn" id="btn-logout" title="Sair da conta">
+              <i class="fa-solid fa-right-from-bracket"></i>
+              <span>Sair</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="app-container">
+
+      <!-- Dashboard Statistics -->
+      <section class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-icon total"><i class="fa-solid fa-utensils"></i></div>
+          <div class="stat-info">
+            <h3 id="stat-total-count">0</h3>
+            <p>Restaurantes Salvos</p>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon visited"><i class="fa-solid fa-circle-check"></i></div>
+          <div class="stat-info">
+            <h3 id="stat-visited-count">0</h3>
+            <p>Já Visitados</p>
+          </div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-icon pending"><i class="fa-solid fa-clock-rotate-left"></i></div>
+          <div class="stat-info">
+            <h3 id="stat-pending-count">0</h3>
+            <p>Quero Conhecer</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Toolbar: Search & Status Filters -->
+      <section class="toolbar">
+        <div class="search-box">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input type="text" id="search-input" placeholder="Buscar por nome ou categoria..." autocomplete="off">
+        </div>
+        
+        <div class="filter-tabs">
+          <button class="filter-btn active" data-filter="all">Todos</button>
+          <button class="filter-btn" data-filter="pending">Quero Ir</button>
+          <button class="filter-btn" data-filter="visited">Visitados</button>
+        </div>
+      </section>
+
+      <!-- Dynamic Category Grouped Container -->
+      <section id="restaurants-grouped-container">
+        <!-- Loading State Skeleton/Spinner -->
+        <div class="empty-state" id="initial-loader">
+          <div class="spinner" style="margin: 0 auto 1rem auto; width: 36px; height: 36px; border-width: 3px;"></div>
+          <p>Carregando restaurantes do Firebase...</p>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Modal Component: Add / Edit Restaurant -->
+    <div class="modal-backdrop" id="restaurant-modal">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3 id="modal-title"><i class="fa-solid fa-store" style="color: var(--primary);"></i> Novo Restaurante</h3>
+          <button class="close-btn" id="btn-close-modal"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        
+        <form id="restaurant-form">
+          <input type="hidden" id="restaurant-id">
+
+          <div class="form-group">
+            <label for="input-nome">Nome do Restaurante *</label>
+            <input type="text" id="input-nome" class="form-control" placeholder="Ex: Madero, Outback, Bar do Zé..." required>
+          </div>
+
+          <div class="form-group">
+            <label>Categorias * <span style="font-size: 0.8rem; color: var(--text-dim); font-weight: normal;">(Selecione uma ou mais)</span></label>
+            <div class="category-pills-selector" id="category-pills-container">
+              <!-- As pílulas de categoria serão geradas dinamicamente via JS -->
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="input-instagram-lugar">Instagram do Lugar</label>
+            <input type="text" id="input-instagram-lugar" class="form-control" placeholder="@restaurante ou link completo">
+          </div>
+
+          <div class="form-group">
+            <label for="input-instagram-prato">Instagram do Prato Favorito / Recomendado</label>
+            <input type="text" id="input-instagram-prato" class="form-control" placeholder="@prato ou link da postagem">
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-group">
+              <input type="checkbox" id="input-visitado">
+              <span>Já visitei este restaurante</span>
+            </label>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" id="btn-cancel-modal">Cancelar</button>
+            <button type="submit" class="btn-primary" id="btn-save-restaurant">
+              <span id="btn-save-text">Salvar</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+  </div><!-- /app-wrapper -->
 
   <!-- Toast Notification Container -->
   <div id="toast-container" class="toast-container"></div>

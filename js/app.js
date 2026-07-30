@@ -1,10 +1,11 @@
-import { db } from './firebase-config.js';
+import { db, auth, signInWithEmailAndPassword, signOut, onAuthStateChanged, setPersistence, browserLocalPersistence } from './firebase-config.js';
 import {
   collection,
   addDoc,
   updateDoc,
   deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
   query,
   orderBy,
@@ -17,7 +18,12 @@ import {
 let allRestaurants = [];
 let currentFilter = 'all'; // 'all' | 'pending' | 'visited'
 let searchQuery = '';
+let currentUserRole = null; // 'admin' | 'viewer' | null
+let firestoreUnsubscribe = null;
 const COLLECTION_NAME = 'restaurantes';
+
+// Firestore collection where user roles are stored
+const USERS_COLLECTION = 'usuarios';
 
 // Preset category list to preserve ordering
 const CATEGORIES_ORDER = [
@@ -65,6 +71,183 @@ const inputInstaLugar = document.getElementById('input-instagram-lugar');
 const inputInstaPrato = document.getElementById('input-instagram-prato');
 const inputVisitado = document.getElementById('input-visitado');
 const btnSaveText = document.getElementById('btn-save-text');
+
+// Login Elements
+const loginScreen = document.getElementById('login-screen');
+const loginForm = document.getElementById('login-form');
+const loginEmail = document.getElementById('login-email');
+const loginPassword = document.getElementById('login-password');
+const loginError = document.getElementById('login-error');
+const loginErrorText = document.getElementById('login-error-text');
+const loginSubmitBtn = document.getElementById('login-submit-btn');
+const loginBtnText = document.getElementById('login-btn-text');
+const loginSpinner = document.getElementById('login-spinner');
+const togglePasswordBtn = document.getElementById('toggle-password');
+
+// App Wrapper & Auth UI
+const appWrapper = document.getElementById('app-wrapper');
+const userRoleBadge = document.getElementById('user-role-badge');
+const userRoleText = document.getElementById('user-role-text');
+const btnLogout = document.getElementById('btn-logout');
+
+// ==========================================================================
+// Authentication System
+// ==========================================================================
+function initAuth() {
+  // Set persistence to LOCAL so user stays logged in across sessions
+  setPersistence(auth, browserLocalPersistence).then(() => {
+    onAuthStateChanged(auth, handleAuthStateChanged);
+  }).catch((error) => {
+    console.error("Erro ao configurar persistência:", error);
+    // Still listen for auth state changes
+    onAuthStateChanged(auth, handleAuthStateChanged);
+  });
+
+  // Login form submit
+  loginForm.addEventListener('submit', handleLogin);
+
+  // Toggle password visibility
+  togglePasswordBtn.addEventListener('click', () => {
+    const isPassword = loginPassword.type === 'password';
+    loginPassword.type = isPassword ? 'text' : 'password';
+    togglePasswordBtn.querySelector('i').className = isPassword
+      ? 'fa-solid fa-eye-slash'
+      : 'fa-solid fa-eye';
+  });
+
+  // Logout button
+  btnLogout.addEventListener('click', handleLogout);
+}
+
+async function handleAuthStateChanged(user) {
+  if (user) {
+    // Fetch user role from Firestore collection 'usuarios'
+    try {
+      const userDocRef = doc(db, USERS_COLLECTION, user.email.toLowerCase());
+      const userDocSnap = await getDoc(userDocRef);
+
+      if (userDocSnap.exists() && userDocSnap.data().role === 'admin') {
+        currentUserRole = 'admin';
+      } else {
+        currentUserRole = 'viewer';
+      }
+    } catch (error) {
+      console.error('Erro ao buscar perfil do usuário:', error);
+      currentUserRole = 'viewer'; // fallback seguro
+    }
+
+    // Show app, hide login
+    loginScreen.classList.remove('active');
+    appWrapper.style.display = '';
+
+    // Update role badge
+    updateRoleBadge();
+
+    // Apply viewer restrictions
+    applyRoleRestrictions();
+
+    // Start the app
+    initApp();
+  } else {
+    // User is signed out
+    currentUserRole = null;
+
+    // Show login, hide app
+    loginScreen.classList.add('active');
+    appWrapper.style.display = 'none';
+
+    // Unsubscribe from Firestore if active
+    if (firestoreUnsubscribe) {
+      firestoreUnsubscribe();
+      firestoreUnsubscribe = null;
+    }
+
+    // Reset state
+    allRestaurants = [];
+    document.body.classList.remove('viewer-mode');
+  }
+}
+
+function updateRoleBadge() {
+  if (currentUserRole === 'admin') {
+    userRoleBadge.className = 'user-role-badge admin';
+    userRoleBadge.querySelector('i').className = 'fa-solid fa-crown';
+    userRoleText.textContent = 'Admin';
+  } else {
+    userRoleBadge.className = 'user-role-badge viewer';
+    userRoleBadge.querySelector('i').className = 'fa-solid fa-eye';
+    userRoleText.textContent = 'Visualizador';
+  }
+}
+
+function applyRoleRestrictions() {
+  if (currentUserRole === 'viewer') {
+    document.body.classList.add('viewer-mode');
+  } else {
+    document.body.classList.remove('viewer-mode');
+  }
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+
+  const email = loginEmail.value.trim();
+  const password = loginPassword.value;
+
+  if (!email || !password) return;
+
+  // Show loading state
+  setLoginLoading(true);
+  hideLoginError();
+
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+    // onAuthStateChanged will handle the rest
+    loginForm.reset();
+  } catch (error) {
+    console.error("Erro no login:", error);
+    let errorMessage = 'Credenciais inválidas. Tente novamente.';
+
+    if (error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password' || error.code === 'auth/invalid-credential') {
+      errorMessage = 'E-mail ou senha incorretos.';
+    } else if (error.code === 'auth/invalid-email') {
+      errorMessage = 'E-mail inválido.';
+    } else if (error.code === 'auth/too-many-requests') {
+      errorMessage = 'Muitas tentativas. Aguarde alguns minutos.';
+    } else if (error.code === 'auth/network-request-failed') {
+      errorMessage = 'Erro de conexão. Verifique sua internet.';
+    }
+
+    showLoginError(errorMessage);
+  } finally {
+    setLoginLoading(false);
+  }
+}
+
+async function handleLogout() {
+  try {
+    await signOut(auth);
+    // onAuthStateChanged will handle the rest
+  } catch (error) {
+    console.error("Erro ao sair:", error);
+    showToast("Erro ao fazer logout.", "error");
+  }
+}
+
+function setLoginLoading(isLoading) {
+  loginSubmitBtn.disabled = isLoading;
+  loginBtnText.style.display = isLoading ? 'none' : '';
+  loginSpinner.style.display = isLoading ? '' : 'none';
+}
+
+function showLoginError(message) {
+  loginErrorText.textContent = message;
+  loginError.style.display = 'flex';
+}
+
+function hideLoginError() {
+  loginError.style.display = 'none';
+}
 
 // ==========================================================================
 // Initialization & Firestore Realtime Sync
@@ -130,10 +313,13 @@ function getRestaurantCategories(item) {
 }
 
 function subscribeFirestore() {
+  // Avoid double subscription
+  if (firestoreUnsubscribe) return;
+
   try {
     const q = query(collection(db, COLLECTION_NAME), orderBy('createdAt', 'desc'));
     
-    onSnapshot(q, (snapshot) => {
+    firestoreUnsubscribe = onSnapshot(q, (snapshot) => {
       allRestaurants = snapshot.docs.map(docSnap => ({
         id: docSnap.id,
         ...docSnap.data()
@@ -149,7 +335,7 @@ function subscribeFirestore() {
 
       // Fallback query if index or timestamp sorting is delayed
       const fallbackQuery = collection(db, COLLECTION_NAME);
-      onSnapshot(fallbackQuery, (snapshot) => {
+      firestoreUnsubscribe = onSnapshot(fallbackQuery, (snapshot) => {
         allRestaurants = snapshot.docs.map(docSnap => ({
           id: docSnap.id,
           ...docSnap.data()
@@ -213,6 +399,12 @@ function setupEventListeners() {
 async function handleFormSubmit(e) {
   e.preventDefault();
 
+  // Block if not admin
+  if (currentUserRole !== 'admin') {
+    showToast("Você não tem permissão para esta ação.", "error");
+    return;
+  }
+
   const id = inputId.value;
   const nome = inputNome.value.trim();
   const selectedCats = getSelectedCategoryPills();
@@ -259,6 +451,12 @@ async function handleFormSubmit(e) {
 }
 
 async function toggleVisitedStatus(id, currentStatus, nome) {
+  // Block if not admin
+  if (currentUserRole !== 'admin') {
+    showToast("Apenas administradores podem alterar o status.", "error");
+    return;
+  }
+
   try {
     const docRef = doc(db, COLLECTION_NAME, id);
     const newStatus = !currentStatus;
@@ -275,6 +473,12 @@ async function toggleVisitedStatus(id, currentStatus, nome) {
 }
 
 async function deleteRestaurant(id, nome) {
+  // Block if not admin
+  if (currentUserRole !== 'admin') {
+    showToast("Apenas administradores podem excluir.", "error");
+    return;
+  }
+
   if (!confirm(`Tem certeza que deseja remover "${nome}" da sua lista?`)) return;
 
   try {
@@ -467,7 +671,7 @@ function renderCardHTML(r) {
         </div>
         <span class="status-badge ${isVisited ? 'visited' : 'pending'}" 
               data-action="toggle-status" 
-              title="Clique para alterar o status">
+              title="${currentUserRole === 'admin' ? 'Clique para alterar o status' : ''}">
           <i class="fa-solid ${isVisited ? 'fa-check-circle' : 'fa-circle-dot'}"></i>
           ${isVisited ? 'Visitado' : 'Quero Ir'}
         </span>
@@ -564,12 +768,14 @@ function renderEmptyState(customMsg = null) {
     message = customMsg;
   }
 
+  const showAddBtn = !searchQuery && currentFilter === 'all' && currentUserRole === 'admin';
+
   containerGrouped.innerHTML = `
     <div class="empty-state">
       <div class="empty-icon">📍</div>
       <h3>${title}</h3>
       <p>${message}</p>
-      ${(!searchQuery && currentFilter === 'all') ? `
+      ${showAddBtn ? `
         <button class="btn-primary" onclick="document.getElementById('btn-open-add-modal').click()">
           <i class="fa-solid fa-plus"></i> Cadastrar Restaurante
         </button>
@@ -612,6 +818,6 @@ function escapeHTML(str) {
 }
 
 // ==========================================================================
-// Start Application
+// Start Application - Auth first, then app
 // ==========================================================================
-document.addEventListener('DOMContentLoaded', initApp);
+document.addEventListener('DOMContentLoaded', initAuth);
