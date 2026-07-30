@@ -658,7 +658,7 @@ function renderCardHTML(r) {
   const lugarLink = formatInstagramLink(r.instagramLugar, 'Instagram do Lugar');
   const pratoLink = formatInstagramLink(r.instagramPrato, 'Prato Recomendado');
 
-  const extraCatsHTML = cats.length > 1
+  const extraCatsHTML = cats.length > 0
     ? `<div class="card-category-tags">${cats.map(c => `<span class="card-category-tag">${escapeHTML(c)}</span>`).join('')}</div>`
     : '';
 
