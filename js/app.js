@@ -416,20 +416,29 @@ function render() {
     return a.localeCompare(b);
   });
 
-  // Render Category Sections & Cards Grid
+  // Render Category Collapse Sections & Cards Grid
   let html = '';
 
   sortedCategories.forEach(category => {
     const restaurants = groupedMap.get(category);
+    // Abre automaticamente ao buscar, senão vem fechado
+    const isOpen = searchQuery.length > 0;
 
     html += `
-      <section class="category-section">
-        <div class="category-header">
-          <h2>${category}</h2>
-          <span class="category-badge-count">${restaurants.length}</span>
+      <section class="category-section${isOpen ? ' open' : ''}">
+        <div class="category-header" data-action="toggle-category">
+          <div class="category-header-title">
+            <h2>${category}</h2>
+            <span class="category-badge-count">${restaurants.length}</span>
+          </div>
+          <div class="category-header-controls">
+            <i class="fa-solid fa-chevron-down category-toggle-icon"></i>
+          </div>
         </div>
-        <div class="cards-grid">
-          ${restaurants.map(r => renderCardHTML(r)).join('')}
+        <div class="category-content">
+          <div class="cards-grid">
+            ${restaurants.map(r => renderCardHTML(r)).join('')}
+          </div>
         </div>
       </section>
     `;
@@ -499,6 +508,15 @@ function renderCardHTML(r) {
 }
 
 function attachCardEvents() {
+  // Category Accordion Toggle
+  const categoryHeaders = containerGrouped.querySelectorAll('[data-action="toggle-category"]');
+  categoryHeaders.forEach(header => {
+    header.addEventListener('click', () => {
+      const section = header.closest('.category-section');
+      section.classList.toggle('open');
+    });
+  });
+
   const cards = containerGrouped.querySelectorAll('.restaurant-card');
 
   cards.forEach(card => {

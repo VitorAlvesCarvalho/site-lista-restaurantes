@@ -281,41 +281,92 @@ body {
   color: var(--text-main);
 }
 
-/* Category Section & Cards */
+/* Category Collapse Accordion */
 .category-section {
-  margin-bottom: 3rem;
+  margin-bottom: 0.75rem;
+  background: var(--bg-card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  transition: var(--transition);
+}
+
+.category-section:hover {
+  border-color: rgba(255, 255, 255, 0.12);
 }
 
 .category-header {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 0.8rem;
-  margin-bottom: 1.25rem;
-  padding-bottom: 0.6rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 1rem 1.3rem;
+  cursor: pointer;
+  user-select: none;
+  transition: var(--transition);
 }
 
-.category-header h2 {
-  font-size: 1.35rem;
+.category-header:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.category-header-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.category-header-title h2 {
+  font-size: 1.1rem;
   font-weight: 700;
+  color: var(--text-main);
+}
+
+.category-badge-count {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.2rem 0.6rem;
+  border-radius: 20px;
+  min-width: 26px;
+  text-align: center;
+}
+
+.category-header-controls {
   display: flex;
   align-items: center;
   gap: 0.6rem;
 }
 
-.category-badge-count {
-  background: var(--bg-input);
-  color: var(--text-muted);
-  font-size: 0.8rem;
-  font-weight: 700;
-  padding: 0.2rem 0.6rem;
-  border-radius: 20px;
+.category-toggle-icon {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.category-section.open .category-toggle-icon {
+  transform: rotate(180deg);
+}
+
+.category-content {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.35s cubic-bezier(0.4, 0, 0.2, 1),
+              padding 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+  padding: 0 1.3rem;
+}
+
+.category-section.open .category-content {
+  max-height: 3000px;
+  padding: 0.25rem 1.3rem 1.3rem 1.3rem;
+  border-top: 1px solid var(--card-border);
 }
 
 .cards-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 1.25rem;
+  padding-top: 1rem;
 }
 
 /* Restaurant Card */
