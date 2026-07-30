@@ -95,26 +95,10 @@
         </div>
 
         <div class="form-group">
-          <label for="select-categoria">Categoria *</label>
-          <select id="select-categoria" class="form-control" required>
-            <option value="" disabled selected>Selecione uma categoria...</option>
-            <option value="🍔 Hamburgueria">🍔 Hamburgueria</option>
-            <option value="🍕 Pizzaria">🍕 Pizzaria</option>
-            <option value="🥩 Rodízio">🥩 Rodízio</option>
-            <option value="🍣 Japonês">🍣 Japonês</option>
-            <option value="☕ Cafeteria">☕ Cafeteria</option>
-            <option value="🍰 Confeitaria">🍰 Confeitaria</option>
-            <option value="🍟 Lanchonete">🍟 Lanchonete</option>
-            <option value="🥟 Pastelaria">🥟 Pastelaria</option>
-            <option value="🍺 Bar">🍺 Bar</option>
-            <option value="🍝 Restaurante">🍝 Restaurante</option>
-            <option value="🍨 Sorveteria">🍨 Sorveteria</option>
-            <option value="🥙 Árabe">🥙 Árabe</option>
-            <option value="🌮 Mexicano">🌮 Mexicano</option>
-            <option value="🥗 Saudável">🥗 Saudável</option>
-            <option value="🍗 Churrascaria">🍗 Churrascaria</option>
-            <option value="🍜 Outros">🍜 Outros</option>
-          </select>
+          <label>Categorias * <span style="font-size: 0.8rem; color: var(--text-dim); font-weight: normal;">(Selecione uma ou mais)</span></label>
+          <div class="category-pills-selector" id="category-pills-container">
+            <!-- As pílulas de categoria serão geradas dinamicamente via JS -->
+          </div>
         </div>
 
         <div class="form-group">

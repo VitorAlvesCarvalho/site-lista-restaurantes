@@ -8,7 +8,6 @@ import {
   onSnapshot,
   query,
   orderBy,
-  serverTimestamp,
   Timestamp
 } from "https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js";
 
@@ -24,7 +23,7 @@ const COLLECTION_NAME = 'restaurantes';
 const CATEGORIES_ORDER = [
   "🍔 Hamburgueria",
   "🍕 Pizzaria",
-  "🥩 Rodízio",
+  "🍽️ Rodízio",
   "🍣 Japonês",
   "☕ Cafeteria",
   "🍰 Confeitaria",
@@ -60,7 +59,7 @@ const btnCancelModal = document.getElementById('btn-cancel-modal');
 
 const inputId = document.getElementById('restaurant-id');
 const inputNome = document.getElementById('input-nome');
-const selectCategoria = document.getElementById('select-categoria');
+const categoryPillsContainer = document.getElementById('category-pills-container');
 const inputInstaLugar = document.getElementById('input-instagram-lugar');
 const inputInstaPrato = document.getElementById('input-instagram-prato');
 const inputVisitado = document.getElementById('input-visitado');
@@ -70,8 +69,63 @@ const btnSaveText = document.getElementById('btn-save-text');
 // Initialization & Firestore Realtime Sync
 // ==========================================================================
 function initApp() {
+  initCategoryPills();
   setupEventListeners();
   subscribeFirestore();
+}
+
+function initCategoryPills() {
+  if (!categoryPillsContainer) return;
+  categoryPillsContainer.innerHTML = CATEGORIES_ORDER.map(cat => `
+    <span class="category-pill-option" data-value="${cat}">
+      ${cat}
+    </span>
+  `).join('');
+
+  categoryPillsContainer.querySelectorAll('.category-pill-option').forEach(pill => {
+    pill.addEventListener('click', () => {
+      pill.classList.toggle('active');
+    });
+  });
+}
+
+function setSelectedCategoryPills(categoriesArray = []) {
+  const normalizedArray = categoriesArray.map(normalizeCategory);
+  const pills = categoryPillsContainer.querySelectorAll('.category-pill-option');
+  pills.forEach(pill => {
+    const val = pill.dataset.value;
+    if (normalizedArray.includes(val)) {
+      pill.classList.add('active');
+    } else {
+      pill.classList.remove('active');
+    }
+  });
+}
+
+function getSelectedCategoryPills() {
+  const activePills = categoryPillsContainer.querySelectorAll('.category-pill-option.active');
+  return Array.from(activePills).map(pill => pill.dataset.value);
+}
+
+function normalizeCategory(cat) {
+  if (!cat) return '🍜 Outros';
+  if (cat.includes('Rodízio') || cat.includes('Rodizio')) {
+    return '🍽️ Rodízio';
+  }
+  return cat;
+}
+
+function getRestaurantCategories(item) {
+  let rawCats = [];
+  if (Array.isArray(item.categorias) && item.categorias.length > 0) {
+    rawCats = item.categorias;
+  } else if (item.categoria) {
+    rawCats = [item.categoria];
+  } else {
+    rawCats = ["🍜 Outros"];
+  }
+
+  return rawCats.map(normalizeCategory);
 }
 
 function subscribeFirestore() {
@@ -160,13 +214,13 @@ async function handleFormSubmit(e) {
 
   const id = inputId.value;
   const nome = inputNome.value.trim();
-  const categoria = selectCategoria.value;
+  const selectedCats = getSelectedCategoryPills();
   const instagramLugar = inputInstaLugar.value.trim();
   const instagramPrato = inputInstaPrato.value.trim();
   const visitado = inputVisitado.checked;
 
-  if (!nome || !categoria) {
-    showToast("Por favor, preencha o nome e a categoria.", "error");
+  if (!nome || selectedCats.length === 0) {
+    showToast("Por favor, preencha o nome e selecione ao menos 1 categoria.", "error");
     return;
   }
 
@@ -174,7 +228,8 @@ async function handleFormSubmit(e) {
 
   const payload = {
     nome,
-    categoria,
+    categorias: selectedCats,
+    categoria: selectedCats[0], // Compatibilidade com registros anteriores
     instagramLugar,
     instagramPrato,
     visitado,
@@ -248,7 +303,8 @@ function openModal(restaurant = null) {
     modalTitle.innerHTML = `<i class="fa-solid fa-pen-to-square" style="color: var(--primary);"></i> Editar Restaurante`;
     inputId.value = restaurant.id;
     inputNome.value = restaurant.nome || '';
-    selectCategoria.value = restaurant.categoria || '';
+    const cats = getRestaurantCategories(restaurant);
+    setSelectedCategoryPills(cats);
     inputInstaLugar.value = restaurant.instagramLugar || '';
     inputInstaPrato.value = restaurant.instagramPrato || '';
     inputVisitado.checked = !!restaurant.visitado;
@@ -256,6 +312,7 @@ function openModal(restaurant = null) {
   } else {
     modalTitle.innerHTML = `<i class="fa-solid fa-store" style="color: var(--primary);"></i> Novo Restaurante`;
     inputId.value = '';
+    setSelectedCategoryPills([]);
     btnSaveText.textContent = "Salvar";
   }
   modal.classList.add('active');
@@ -266,6 +323,7 @@ function closeModal() {
   modal.classList.remove('active');
   form.reset();
   inputId.value = '';
+  setSelectedCategoryPills([]);
 }
 
 function setSaveLoading(isLoading) {
@@ -291,7 +349,6 @@ function formatInstagramLink(input, defaultLabel) {
 
   if (cleanInput.startsWith('http://') || cleanInput.startsWith('https://')) {
     url = cleanInput;
-    // Extract handle or short description if possible
     const match = cleanInput.match(/instagram\.com\/([^/?#]+)/i);
     displayText = match ? `@${match[1]}` : defaultLabel;
   } else {
@@ -318,12 +375,11 @@ function render() {
 
   // Filter restaurants based on Search Query & Filter Tabs
   const filtered = allRestaurants.filter(r => {
-    // Search match
+    const cats = getRestaurantCategories(r);
     const matchesSearch = 
       (r.nome && r.nome.toLowerCase().includes(searchQuery)) ||
-      (r.categoria && r.categoria.toLowerCase().includes(searchQuery));
+      cats.some(cat => cat.toLowerCase().includes(searchQuery));
 
-    // Filter match
     let matchesFilter = true;
     if (currentFilter === 'visited') matchesFilter = r.visitado === true;
     if (currentFilter === 'pending') matchesFilter = !r.visitado;
@@ -340,11 +396,13 @@ function render() {
   const groupedMap = new Map();
 
   filtered.forEach(item => {
-    const cat = item.categoria || '🍜 Outros';
-    if (!groupedMap.has(cat)) {
-      groupedMap.set(cat, []);
-    }
-    groupedMap.get(cat).push(item);
+    const itemCats = getRestaurantCategories(item);
+    itemCats.forEach(cat => {
+      if (!groupedMap.has(cat)) {
+        groupedMap.set(cat, []);
+      }
+      groupedMap.get(cat).push(item);
+    });
   });
 
   // Sort categories according to CATEGORIES_ORDER or alphabetical fallback
@@ -382,13 +440,21 @@ function render() {
 
 function renderCardHTML(r) {
   const isVisited = !!r.visitado;
+  const cats = getRestaurantCategories(r);
   const lugarLink = formatInstagramLink(r.instagramLugar, 'Instagram do Lugar');
   const pratoLink = formatInstagramLink(r.instagramPrato, 'Prato Recomendado');
+
+  const extraCatsHTML = cats.length > 1
+    ? `<div class="card-category-tags">${cats.map(c => `<span class="card-category-tag">${escapeHTML(c)}</span>`).join('')}</div>`
+    : '';
 
   return `
     <div class="restaurant-card" data-id="${r.id}">
       <div class="card-top">
-        <h3 class="card-title">${escapeHTML(r.nome)}</h3>
+        <div>
+          <h3 class="card-title">${escapeHTML(r.nome)}</h3>
+          ${extraCatsHTML}
+        </div>
         <span class="status-badge ${isVisited ? 'visited' : 'pending'}" 
               data-action="toggle-status" 
               title="Clique para alterar o status">
