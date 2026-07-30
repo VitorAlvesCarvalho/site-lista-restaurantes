@@ -23,6 +23,7 @@ const COLLECTION_NAME = 'restaurantes';
 const CATEGORIES_ORDER = [
   "🥙 Árabe",
   "🍺 Bar",
+  "🌭 Cachorro-quente",
   "☕ Cafeteria",
   "🍗 Churrascaria",
   "🍰 Confeitaria",
