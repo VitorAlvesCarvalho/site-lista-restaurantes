@@ -287,8 +287,12 @@ body {
   background: var(--bg-card);
   border: 1px solid var(--card-border);
   border-radius: var(--radius-lg);
-  overflow: hidden;
+  overflow: clip;
   transition: var(--transition);
+}
+
+.category-section.open {
+  overflow: visible;
 }
 
 .category-section:hover {
@@ -357,7 +361,8 @@ body {
 }
 
 .category-section.open .category-content {
-  max-height: 3000px;
+  max-height: 100000px;
+  overflow: visible;
   padding: 0.25rem 1.3rem 1.3rem 1.3rem;
   border-top: 1px solid var(--card-border);
 }
