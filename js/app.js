@@ -21,21 +21,21 @@ const COLLECTION_NAME = 'restaurantes';
 
 // Preset category list to preserve ordering
 const CATEGORIES_ORDER = [
-  "🍔 Hamburgueria",
-  "🍕 Pizzaria",
-  "🍽️ Rodízio",
-  "🍣 Japonês",
-  "☕ Cafeteria",
-  "🍰 Confeitaria",
-  "🍟 Lanchonete",
-  "🥟 Pastelaria",
-  "🍺 Bar",
-  "🍝 Restaurante",
-  "🍨 Sorveteria",
   "🥙 Árabe",
-  "🌮 Mexicano",
-  "🥗 Saudável",
+  "🍺 Bar",
+  "☕ Cafeteria",
   "🍗 Churrascaria",
+  "🍰 Confeitaria",
+  "🍔 Hamburgueria",
+  "🍣 Japonês",
+  "🍟 Lanchonete",
+  "🌮 Mexicano",
+  "🥟 Pastelaria",
+  "🍕 Pizzaria",
+  "🍝 Restaurante",
+  "🍽️ Rodízio",
+  "🥗 Saudável",
+  "🍨 Sorveteria",
   "🍜 Outros"
 ];
 
